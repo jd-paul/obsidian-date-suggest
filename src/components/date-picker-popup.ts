@@ -19,6 +19,19 @@ interface DatePickerPopupOptions {
 	onClose?: () => void;
 }
 
+type ArrowKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
+
+function isArrowKey(key: string): key is ArrowKey {
+	return key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight";
+}
+
+const NON_CHARACTER_KEYS = new Set<string>([
+	"Shift", "Control", "Alt", "Meta", "CapsLock", "Fn", "FnLock", "Hyper", "Super",
+	"Dead", "Tab", "Insert", "Delete", "Home", "End", "PageUp", "PageDown",
+	"NumLock", "ScrollLock", "Pause", "ContextMenu", "PrintScreen",
+	"Escape", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+]);
+
 function getFirstDayOfWeek(setting: "locale" | "sunday" | "monday"): number {
 	if (setting === "sunday") return 0;
 	if (setting === "monday") return 1;
@@ -81,13 +94,12 @@ export class DatePickerPopup {
 		left = Math.max(8, left);
 		top = Math.max(8, top);
 
-		this.popupEl = document.createElement("div");
-		this.popupEl.addClass($("popup"));
-		this.popupEl.setAttribute("role", "dialog");
-		this.popupEl.setAttribute("aria-label", "Date picker");
+		this.popupEl = activeDocument.body.createDiv({
+			cls: $("popup"),
+			attr: { role: "dialog", "aria-label": "Date picker" },
+		});
 		this.popupEl.style.left = `${left}px`;
 		this.popupEl.style.top = `${top}px`;
-		document.body.appendChild(this.popupEl);
 
 		this.render();
 		this.attachCloseListeners();
@@ -180,7 +192,7 @@ export class DatePickerPopup {
 		}
 	}
 
-	private moveSelection(dir: "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight"): void {
+	private moveSelection(dir: ArrowKey): void {
 		let newDate = this.selectedDate.clone();
 
 		if (dir === "ArrowLeft") {
@@ -204,15 +216,8 @@ export class DatePickerPopup {
 	}
 
 	private shouldDismissOnKey(evt: KeyboardEvent): boolean {
-		const nonCharacterKeys = [
-			"Shift", "Control", "Alt", "Meta", "CapsLock", "Fn", "FnLock", "Hyper", "Super",
-			"Dead", "Tab", "Insert", "Delete", "Home", "End", "PageUp", "PageDown",
-			"NumLock", "ScrollLock", "Pause", "ContextMenu", "PrintScreen",
-			"Escape", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
-		];
 		if (evt.ctrlKey || evt.metaKey || evt.altKey) return false;
-		if (nonCharacterKeys.includes(evt.key)) return false;
-		return true;
+		return !NON_CHARACTER_KEYS.has(evt.key);
 	}
 
 	private selectDate(date: moment.Moment): void {
@@ -238,14 +243,17 @@ export class DatePickerPopup {
 	}
 
 	private attachCloseListeners(): void {
+		// Listen on the document that owns the popup, so popout windows work
+		const doc = this.popupEl?.ownerDocument ?? activeDocument;
+
 		// Click outside
 		const clickHandler = (evt: MouseEvent) => {
 			if (this.popupEl && !this.popupEl.contains(evt.target as Node)) {
 				this.destroy();
 			}
 		};
-		document.addEventListener("mousedown", clickHandler);
-		this.cleanupFns.push(() => document.removeEventListener("mousedown", clickHandler));
+		doc.addEventListener("mousedown", clickHandler);
+		this.cleanupFns.push(() => doc.removeEventListener("mousedown", clickHandler));
 
 		// Keyboard navigation & dismissal (capture phase so we intercept before CodeMirror)
 		const keyHandler = (evt: KeyboardEvent) => {
@@ -265,10 +273,10 @@ export class DatePickerPopup {
 				return;
 			}
 
-			if (!hasModifiers && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(evt.key)) {
+			if (!hasModifiers && isArrowKey(evt.key)) {
 				evt.preventDefault();
 				evt.stopPropagation();
-				this.moveSelection(evt.key as "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight");
+				this.moveSelection(evt.key);
 				return;
 			}
 
@@ -277,8 +285,8 @@ export class DatePickerPopup {
 				this.destroy();
 			}
 		};
-		document.addEventListener("keydown", keyHandler, true);
-		this.cleanupFns.push(() => document.removeEventListener("keydown", keyHandler, true));
+		doc.addEventListener("keydown", keyHandler, true);
+		this.cleanupFns.push(() => doc.removeEventListener("keydown", keyHandler, true));
 
 		// Tab switch / pane change
 		const tabHandler = () => this.destroy();
