@@ -1,6 +1,6 @@
 {
   "name": "obsidian-date-suggest",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Quick date insertion with @ trigger",
   "main": "main.js",
   "scripts": {
@@ -20,6 +20,5 @@
     "tslib": "^2.6.0",
     "typescript": "^5.3.0"
   },
-  "dependencies": {
-  }
+  "dependencies": {}
 }
